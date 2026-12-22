@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import Category, News, Order, Product
+from .models import Category, News, Order, Product, UserProfile
 
 
 class RegisterForm(UserCreationForm):
@@ -18,10 +18,23 @@ class RegisterForm(UserCreationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['username'].label = 'Логин'
+        self.fields['username'].error_messages['unique'] = 'Пользователь с таким логином уже есть.'
         self.fields['password1'].label = 'Пароль'
         self.fields['password2'].label = 'Повтор пароля'
         for name in ('username', 'password1', 'password2'):
             self.fields[name].help_text = ''
+
+    def clean_email(self):
+        email = (self.cleaned_data.get('email') or '').strip()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('Пользователь с такой почтой уже есть.')
+        return email
+
+    def clean_phone(self):
+        phone = (self.cleaned_data.get('phone') or '').strip()
+        if phone and UserProfile.objects.filter(phone__iexact=phone).exists():
+            raise forms.ValidationError('Пользователь с таким телефоном уже есть.')
+        return phone
 
 
 class CheckoutForm(forms.Form):

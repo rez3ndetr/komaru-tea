@@ -1,8 +1,18 @@
 from decimal import Decimal
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+
+
+def _reject_duplicate(model, field, value, pk, error_field, message):
+    needle = value.casefold()
+    rows = model.objects.all()
+    if pk:
+        rows = rows.exclude(pk=pk)
+    if any((getattr(row, field) or '').casefold() == needle for row in rows.only(field)):
+        raise ValidationError({error_field: message})
 
 
 class Role(models.Model):
@@ -48,6 +58,13 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        super().clean()
+        self.name = (self.name or '').strip()
+        _reject_duplicate(
+            Category, 'name', self.name, self.pk, 'name', 'Категория с таким названием уже есть.'
+        )
+
     def save(self, *args, **kwargs):
         if not self.position:
             last = Category.objects.aggregate(models.Max('position'))['position__max'] or 0
@@ -79,6 +96,11 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        super().clean()
+        self.name = (self.name or '').strip()
+        _reject_duplicate(Product, 'name', self.name, self.pk, 'name', 'Товар с таким названием уже есть.')
+
     def save(self, *args, **kwargs):
         if not self.position:
             last = Product.objects.filter(category=self.category).aggregate(models.Max('position'))['position__max'] or 0
@@ -100,6 +122,13 @@ class News(models.Model):
 
     def __str__(self):
         return self.title
+
+    def clean(self):
+        super().clean()
+        self.title = (self.title or '').strip()
+        _reject_duplicate(
+            News, 'title', self.title, self.pk, 'title', 'Новость с таким заголовком уже есть.'
+        )
 
 
 class Order(models.Model):
